@@ -54,7 +54,7 @@ function App() {
       setScenariosError("");
 
       const response = await axios.get(
-        "http://localhost:5000/api/scenarios"
+        "https://cloud-project-sem-3.onrender.com"
       );
 
       setSavedScenarios(response.data.scenarios || []);
