@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import {
   Chart as ChartJS,
@@ -22,6 +22,36 @@ ChartJS.register(
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:5000"
 ).replace(/\/+$/, "");
+
+const WORKLOAD_PRESETS = [
+  {
+    label: "Startup MVP",
+    users: 50,
+    peakReqPerSec: 40,
+    storageGB: 50,
+    dataOutGB: 50,
+    osLevelControl: false,
+    campusDataRequired: false,
+  },
+  {
+    label: "Campus Portal",
+    users: 500,
+    peakReqPerSec: 180,
+    storageGB: 250,
+    dataOutGB: 300,
+    osLevelControl: false,
+    campusDataRequired: true,
+  },
+  {
+    label: "High Traffic",
+    users: 2500,
+    peakReqPerSec: 600,
+    storageGB: 1000,
+    dataOutGB: 1200,
+    osLevelControl: true,
+    campusDataRequired: false,
+  },
+];
 
 function App() {
   const [users, setUsers] = useState(100);
@@ -51,8 +81,19 @@ function App() {
   // DARK MODE
   const [darkMode, setDarkMode] = useState(false);
 
+  const applyPreset = (preset) => {
+    setUsers(preset.users);
+    setPeakReqPerSec(preset.peakReqPerSec);
+    setStorageGB(preset.storageGB);
+    setDataOutGB(preset.dataOutGB);
+    setOsLevelControl(preset.osLevelControl);
+    setCampusDataRequired(preset.campusDataRequired);
+    setError("");
+    setSuccess("");
+  };
+
   // LOAD SAVED SCENARIOS
-  const loadSavedScenarios = async () => {
+  const loadSavedScenarios = useCallback(async () => {
     try {
       setScenariosLoading(true);
       setScenariosError("");
@@ -70,7 +111,7 @@ function App() {
     } finally {
       setScenariosLoading(false);
     }
-  };
+  }, []);
 
   // DELETE SAVED SCENARIO
   const deleteScenario = async (id) => {
@@ -100,8 +141,11 @@ function App() {
 
   // LOAD SCENARIOS WHEN PAGE OPENS
   useEffect(() => {
-    loadSavedScenarios();
-  }, []);
+    const timerId = setTimeout(() => {
+      loadSavedScenarios();
+    }, 0);
+    return () => clearTimeout(timerId);
+  }, [loadSavedScenarios]);
 
   // CALCULATE CLOUD COST
   const calculateCost = async () => {
@@ -127,7 +171,8 @@ function App() {
       setElasticity(response.data.elasticity);
     } catch (err) {
       setError(
-        "Backend connection failed. Please check the server."
+        err.response?.data?.message ||
+          "Backend connection failed. Please check the server."
       );
     } finally {
       setLoading(false);
@@ -214,6 +259,11 @@ function App() {
         )
       : 0;
 
+  const chartAxisColor = darkMode ? "#cbd5e1" : "#475569";
+  const chartGridColor = darkMode
+    ? "rgba(148, 163, 184, 0.16)"
+    : "rgba(148, 163, 184, 0.25)";
+
   // CLOUD COST CHART
   const chartData = {
     labels: estimates.map((item) => item.model),
@@ -246,11 +296,18 @@ function App() {
     },
 
     scales: {
+      x: {
+        ticks: { color: chartAxisColor },
+        grid: { display: false },
+      },
       y: {
         beginAtZero: true,
+        ticks: { color: chartAxisColor },
+        grid: { color: chartGridColor },
         title: {
           display: true,
           text: "Monthly Cost (₹)",
+          color: chartAxisColor,
         },
       },
     },
@@ -285,11 +342,18 @@ function App() {
     },
 
     scales: {
+      x: {
+        ticks: { color: chartAxisColor },
+        grid: { display: false },
+      },
       y: {
         beginAtZero: true,
+        ticks: { color: chartAxisColor },
+        grid: { color: chartGridColor },
         title: {
           display: true,
           text: "Monthly Compute Cost (₹)",
+          color: chartAxisColor,
         },
       },
     },
@@ -298,486 +362,526 @@ function App() {
   return (
     <div className={darkMode ? "app dark-mode" : "app"}>
       {/* HEADER */}
-      <header>
-        <h1>☁ CloudWise</h1>
-
-        <p>Smart Cloud Service Model & Cost Advisor</p>
-
-        {/* DARK MODE BUTTON */}
-        <button
-          className="dark-mode-toggle"
-          onClick={() => setDarkMode(!darkMode)}
-        >
-          {darkMode ? "☀️ Light Mode" : "🌙 Dark Mode"}
-        </button>
-      </header>
-
-      <div className="container">
-        {/* WORKLOAD INPUT SECTION */}
-
-        <section className="input-section">
-          <h2>Workload Information</h2>
-
-          <label>Number of Users</label>
-
-          <input
-            type="number"
-            min="1"
-            value={users}
-            onChange={(e) => setUsers(e.target.value)}
-          />
-
-          <label>Peak Requests Per Second</label>
-
-          <input
-            type="number"
-            min="0"
-            value={peakReqPerSec}
-            onChange={(e) =>
-              setPeakReqPerSec(e.target.value)
-            }
-          />
-
-          <label>Storage Required (GB)</label>
-
-          <input
-            type="number"
-            min="0"
-            value={storageGB}
-            onChange={(e) =>
-              setStorageGB(e.target.value)
-            }
-          />
-
-          <label>Data Transfer Out (GB)</label>
-
-          <input
-            type="number"
-            min="0"
-            value={dataOutGB}
-            onChange={(e) =>
-              setDataOutGB(e.target.value)
-            }
-          />
-
-          <label>Do you need OS-level control?</label>
-
-          <select
-            value={String(osLevelControl)}
-            onChange={(e) =>
-              setOsLevelControl(e.target.value === "true")
-            }
-          >
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-
-          <label>
-            Does campus data need to stay on campus?
-          </label>
-
-          <select
-            value={String(campusDataRequired)}
-            onChange={(e) =>
-              setCampusDataRequired(
-                e.target.value === "true"
-              )
-            }
-          >
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-
-          <button
-            onClick={calculateCost}
-            disabled={loading}
-          >
-            {loading
-              ? "Calculating..."
-              : "Calculate Cloud Cost"}
-          </button>
-
-          {error && <p className="error">{error}</p>}
-
-          {success && (
-            <p className="success">{success}</p>
-          )}
-        </section>
-
-        {/* RESULTS SECTION */}
-
-        <section className="result-section">
-          {/* DASHBOARD SUMMARY CARDS */}
-
-          <div className="summary-cards">
-            <div className="summary-card">
-              <h3>Cloud Service Models</h3>
-
-              <h2>{estimates.length}</h2>
-
-              <p>Models Compared</p>
+      <header className="app-header">
+        <div className="header-inner">
+          <div className="brand-group">
+            <div className="brand-icon" aria-hidden="true">
+              ☁
             </div>
-
-            <div className="summary-card">
-              <h3>Lowest Monthly Cost</h3>
-
-              <h2>
-                ₹{formatCurrency(lowestMonthlyCost)}
-              </h2>
-
-              <p>Most Economical Option</p>
-            </div>
-
-            <div className="summary-card">
-              <h3>Recommended Model</h3>
-
-              <h2>
-                {recommendation?.serviceModel ||
-                  "Not Available"}
-              </h2>
-
-              <p>Best Cloud Deployment</p>
-            </div>
-
-            <div className="summary-card">
-              <h3>Estimated Monthly Cost</h3>
-
-              <h2>
-                ₹
-                {formatCurrency(
-                  recommendation?.estimatedMonthlyCost
-                )}
-              </h2>
-
-              <p>Recommended Budget</p>
+            <div>
+              <h1>CloudWise</h1>
+              <p>Smart Cloud Service Model & Cost Advisor</p>
             </div>
           </div>
 
-          {/* MONTHLY COST COMPARISON */}
+          <button
+            className="dark-mode-toggle"
+            onClick={() => setDarkMode(!darkMode)}
+          >
+            {darkMode ? "☀️ Light Mode" : "🌙 Dark Mode"}
+          </button>
+        </div>
+      </header>
 
-          <h2>Monthly Cost Comparison</h2>
-
-          {estimates.length > 0 && (
-            <button
-              onClick={exportPDF}
-              className="export-pdf-button"
-            >
-              📄 Export Report as PDF
-            </button>
-          )}
-
-          {estimates.length === 0 ? (
-            <p>
-              Enter workload details and calculate
-              your cloud cost.
+      <div className="container">
+        <div className="dashboard-layout">
+          {/* WORKLOAD INPUT SECTION */}
+          <aside className="input-section">
+            <h2>Workload Information</h2>
+            <p className="section-subtitle">
+              Configure your traffic, storage, and compliance needs.
             </p>
-          ) : (
-            <>
-              {/* SAVE SCENARIO SECTION */}
 
-              <div className="recommendation-card">
-                <h2>💾 Save Your Cloud Scenario</h2>
+            <div className="preset-row">
+              {WORKLOAD_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => applyPreset(preset)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
 
-                <label>Scenario Name</label>
-
+            <div className="form-grid">
+              <div className="form-field">
+                <label>Number of Users</label>
                 <input
-                  type="text"
-                  placeholder="Example: College Project Cloud"
-                  value={scenarioName}
+                  type="number"
+                  min="1"
+                  value={users}
+                  onChange={(e) => setUsers(e.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Peak Requests Per Second</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={peakReqPerSec}
                   onChange={(e) =>
-                    setScenarioName(e.target.value)
+                    setPeakReqPerSec(e.target.value)
                   }
                 />
+              </div>
+
+              <div className="form-field">
+                <label>Storage Required (GB)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={storageGB}
+                  onChange={(e) =>
+                    setStorageGB(e.target.value)
+                  }
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Data Transfer Out (GB)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={dataOutGB}
+                  onChange={(e) =>
+                    setDataOutGB(e.target.value)
+                  }
+                />
+              </div>
+
+              <div className="form-field">
+                <label>Do you need OS-level control?</label>
+                <select
+                  value={String(osLevelControl)}
+                  onChange={(e) =>
+                    setOsLevelControl(e.target.value === "true")
+                  }
+                >
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+
+              <div className="form-field">
+                <label>
+                  Does campus data need to stay on campus?
+                </label>
+                <select
+                  value={String(campusDataRequired)}
+                  onChange={(e) =>
+                    setCampusDataRequired(
+                      e.target.value === "true"
+                    )
+                  }
+                >
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+
+              <button
+                className="primary-button"
+                onClick={calculateCost}
+                disabled={loading}
+              >
+                {loading
+                  ? "Calculating..."
+                  : "Calculate Cloud Cost"}
+              </button>
+            </div>
+
+            {error && <p className="error">{error}</p>}
+
+            {success && (
+              <p className="success">{success}</p>
+            )}
+          </aside>
+
+          {/* MAIN CONTENT COLUMN */}
+          <main className="main-content">
+            {/* DASHBOARD SUMMARY CARDS */}
+            <div className="summary-cards">
+              <div className="summary-card">
+                <h3>Cloud Service Models</h3>
+                <h2>{estimates.length}</h2>
+                <p>Models Compared</p>
+              </div>
+
+              <div className="summary-card">
+                <h3>Lowest Monthly Cost</h3>
+                <h2>
+                  ₹{formatCurrency(lowestMonthlyCost)}
+                </h2>
+                <p>Most Economical Option</p>
+              </div>
+
+              <div className="summary-card">
+                <h3>Recommended Model</h3>
+                <h2>
+                  {recommendation?.serviceModel ||
+                    "Not Calculated"}
+                </h2>
+                <p>Best Cloud Service</p>
+              </div>
+
+              <div className="summary-card">
+                <h3>Deployment Strategy</h3>
+                <h2>
+                  {recommendation?.deploymentModel ||
+                    "Pending"}
+                </h2>
+                <p>Recommended Architecture</p>
+              </div>
+            </div>
+
+            {/* MONTHLY COST COMPARISON */}
+            <section className="result-section">
+              <div className="section-header">
+                <div>
+                  <h2>Monthly Cost Comparison</h2>
+                  <p className="section-subtitle">
+                    Compare IaaS, PaaS, SaaS, and On-Premise estimates.
+                  </p>
+                </div>
+
+                {estimates.length > 0 && (
+                  <button
+                    onClick={exportPDF}
+                    className="export-pdf-button"
+                  >
+                    📄 Export Report as PDF
+                  </button>
+                )}
+              </div>
+
+              {estimates.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-state-icon">📊</div>
+                  <h3>Ready to Estimate Your Cloud Costs</h3>
+                  <p>
+                    Enter your workload details on the left (or pick a quick
+                    preset) and click <strong>Calculate Cloud Cost</strong> to
+                    view model recommendations and cost charts.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* RECOMMENDATION & DEPLOYMENT SPOTLIGHT */}
+                  {recommendation && (
+                    <div className="recommendation-grid">
+                      <div className="recommendation-card">
+                        <h2>⭐ Recommended Cloud Service Model</h2>
+                        <h1>{recommendation.serviceModel}</h1>
+                        <h3>
+                          Estimated Monthly Cost: ₹
+                          {formatCurrency(
+                            recommendation.estimatedMonthlyCost
+                          )}
+                        </h3>
+                        <p>{recommendation.reason}</p>
+                      </div>
+
+                      <div className="deployment-card">
+                        <h2>☁ Deployment Model</h2>
+                        <h1>
+                          {recommendation.deploymentModel}
+                        </h1>
+                        <p>
+                          {recommendation.deploymentReason}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SAVE SCENARIO SECTION */}
+                  <div className="save-scenario-box">
+                    <h3>💾 Save Your Cloud Scenario</h3>
+                    <div className="save-input-row">
+                      <input
+                        type="text"
+                        placeholder="Example: College Project Cloud"
+                        value={scenarioName}
+                        onChange={(e) =>
+                          setScenarioName(e.target.value)
+                        }
+                      />
+
+                      <button
+                        className="primary-button"
+                        onClick={saveScenario}
+                        disabled={saving}
+                      >
+                        {saving
+                          ? "Saving Scenario..."
+                          : "Save Scenario"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* COST CARDS */}
+                  <div className="result-grid">
+                    {estimates.map((item) => {
+                      const isBest =
+                        recommendation?.serviceModel === item.model;
+                      return (
+                        <div
+                          className={
+                            isBest
+                              ? "result-card recommended-highlight"
+                              : "result-card"
+                          }
+                          key={item.model}
+                        >
+                          {isBest && (
+                            <span className="card-badge">
+                              Best Value
+                            </span>
+                          )}
+                          <h3>{item.model}</h3>
+
+                          <p>
+                            Compute Cost: ₹
+                            {formatCurrency(item.computeCost)}
+                          </p>
+
+                          <p>
+                            Storage Cost: ₹
+                            {formatCurrency(item.storageCost)}
+                          </p>
+
+                          <p>
+                            Transfer Cost: ₹
+                            {formatCurrency(item.transferCost)}
+                          </p>
+
+                          <div className="card-total">
+                            Total: ₹
+                            {formatCurrency(
+                              item.totalMonthlyCost
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* COST COMPARISON CHART */}
+                  <div className="chart-card">
+                    <h2>Cloud Cost Analysis Chart</h2>
+
+                    <Bar
+                      data={chartData}
+                      options={chartOptions}
+                    />
+                  </div>
+
+                  {/* ELASTICITY SIMULATOR */}
+                  {elasticity && (
+                    <div className="elasticity-section">
+                      <h2>⚡ Elasticity Simulator</h2>
+
+                      <p>
+                        Compare fixed peak provisioning with
+                        simulated auto-scaling.
+                      </p>
+
+                      <div className="result-grid">
+                        <div className="result-card">
+                          <h3>Fixed Peak Instances</h3>
+                          <h1>
+                            {elasticity.fixedPeakInstances}
+                          </h1>
+                          <p>
+                            Instances provisioned for peak traffic.
+                          </p>
+                        </div>
+
+                        <div className="result-card">
+                          <h3>Auto Scaling Instances</h3>
+                          <h1>
+                            {elasticity.averageInstances}
+                          </h1>
+                          <p>
+                            Instances for simulated average traffic.
+                          </p>
+                        </div>
+
+                        <div className="result-card">
+                          <h3>Monthly Scaling Savings</h3>
+                          <h1>
+                            ₹
+                            {formatCurrency(
+                              elasticity.scalingSavings
+                            )}
+                          </h1>
+                          <p>
+                            Savings compared with fixed peak provisioning.
+                          </p>
+                        </div>
+
+                        <div className="result-card">
+                          <h3>Scaling Savings</h3>
+                          <h1>
+                            {formatCurrency(
+                              elasticity.scalingSavingsPercentage
+                            )}
+                            %
+                          </h1>
+                          <p>
+                            Estimated compute cost reduction.
+                          </p>
+                        </div>
+
+                        <div className="result-card">
+                          <h3>Overprovisioning Waste</h3>
+                          <h1>
+                            {formatCurrency(
+                              elasticity.overProvisioningWastePercentage
+                            )}
+                            %
+                          </h1>
+                          <p>
+                            Estimated unused capacity reduction potential.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="chart-card">
+                        <h2>Fixed vs Auto Scaling Cost</h2>
+
+                        <Bar
+                          data={elasticityChartData}
+                          options={elasticityChartOptions}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* SAVED SCENARIOS SECTION */}
+            <section className="result-section">
+              <div className="section-header">
+                <div>
+                  <h2>📂 Saved Cloud Scenarios</h2>
+                  <p className="section-subtitle">
+                    Review or remove previously saved estimates.
+                  </p>
+                </div>
 
                 <button
-                  onClick={saveScenario}
-                  disabled={saving}
+                  className="secondary-button"
+                  onClick={loadSavedScenarios}
+                  disabled={scenariosLoading}
                 >
-                  {saving
-                    ? "Saving Scenario..."
-                    : "Save Scenario to Database"}
+                  {scenariosLoading
+                    ? "Loading..."
+                    : "↻ Refresh Scenarios"}
                 </button>
               </div>
 
-              {/* RECOMMENDATION */}
-
-              {recommendation && (
-                <div className="recommendation-card">
-                  <h2>⭐ Recommended Cloud Service Model</h2>
-
-                  <h1>{recommendation.serviceModel}</h1>
-
-                  <h3>
-                    Estimated Monthly Cost: ₹
-                    {formatCurrency(
-                      recommendation.estimatedMonthlyCost
-                    )}
-                  </h3>
-
-                  <p>{recommendation.reason}</p>
-
-                  <div className="deployment-card">
-                    <h2>☁ Deployment Model</h2>
-
-                    <h1>
-                      {recommendation.deploymentModel}
-                    </h1>
-
-                    <p>
-                      {recommendation.deploymentReason}
-                    </p>
-                  </div>
-                </div>
+              {scenariosError && (
+                <p className="error">{scenariosError}</p>
               )}
 
-              {/* COST CARDS */}
-
-              <div className="result-grid">
-                {estimates.map((item) => (
-                  <div
-                    className="result-card"
-                    key={item.model}
-                  >
-                    <h3>{item.model}</h3>
-
-                    <p>
-                      Compute Cost: ₹
-                      {formatCurrency(item.computeCost)}
-                    </p>
-
-                    <p>
-                      Storage Cost: ₹
-                      {formatCurrency(item.storageCost)}
-                    </p>
-
-                    <p>
-                      Transfer Cost: ₹
-                      {formatCurrency(item.transferCost)}
-                    </p>
-
-                    <h3>
-                      Total: ₹
-                      {formatCurrency(
-                        item.totalMonthlyCost
-                      )}
-                    </h3>
-                  </div>
-                ))}
-              </div>
-
-              {/* COST COMPARISON CHART */}
-
-              <div style={{ marginTop: "35px" }}>
-                <h2>Cloud Cost Analysis Chart</h2>
-
-                <Bar
-                  data={chartData}
-                  options={chartOptions}
-                />
-              </div>
-
-              {/* ELASTICITY SIMULATOR */}
-
-              {elasticity && (
-                <div className="elasticity-section">
-                  <h2>⚡ Elasticity Simulator</h2>
-
-                  <p>
-                    Compare fixed peak provisioning with
-                    simulated auto-scaling.
-                  </p>
-
-                  <div className="result-grid">
-                    <div className="result-card">
-                      <h3>Fixed Peak Instances</h3>
-
-                      <h1>
-                        {elasticity.fixedPeakInstances}
-                      </h1>
-
-                      <p>
-                        Instances provisioned for peak traffic.
-                      </p>
-                    </div>
-
-                    <div className="result-card">
-                      <h3>Auto Scaling Instances</h3>
-
-                      <h1>
-                        {elasticity.averageInstances}
-                      </h1>
-
-                      <p>
-                        Instances for simulated average traffic.
-                      </p>
-                    </div>
-
-                    <div className="result-card">
-                      <h3>Monthly Scaling Savings</h3>
-
-                      <h1>
-                        ₹
-                        {formatCurrency(
-                          elasticity.scalingSavings
-                        )}
-                      </h1>
-
-                      <p>
-                        Savings compared with fixed peak provisioning.
-                      </p>
-                    </div>
-
-                    <div className="result-card">
-                      <h3>Scaling Savings</h3>
-
-                      <h1>
-                        {formatCurrency(
-                          elasticity.scalingSavingsPercentage
-                        )}
-                        %
-                      </h1>
-
-                      <p>
-                        Estimated compute cost reduction.
-                      </p>
-                    </div>
-
-                    <div className="result-card">
-                      <h3>Overprovisioning Waste</h3>
-
-                      <h1>
-                        {formatCurrency(
-                          elasticity.overProvisioningWastePercentage
-                        )}
-                        %
-                      </h1>
-
-                      <p>
-                        Estimated unused capacity reduction potential.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: "35px" }}>
-                    <h2>Fixed vs Auto Scaling Cost</h2>
-
-                    <Bar
-                      data={elasticityChartData}
-                      options={elasticityChartOptions}
-                    />
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-
-        {/* SAVED SCENARIOS SECTION */}
-
-        <section
-          className="result-section"
-          style={{ marginTop: "30px" }}
-        >
-          <h2>📂 Saved Cloud Scenarios</h2>
-
-          <button
-            onClick={loadSavedScenarios}
-            disabled={scenariosLoading}
-          >
-            {scenariosLoading
-              ? "Loading Scenarios..."
-              : "Refresh Saved Scenarios"}
-          </button>
-
-          {scenariosError && (
-            <p className="error">{scenariosError}</p>
-          )}
-
-          {scenariosLoading ? (
-            <p>Loading saved scenarios...</p>
-          ) : savedScenarios.length === 0 ? (
-            <p>
-              No saved scenarios found. Calculate a cloud
-              estimate and save a scenario first.
-            </p>
-          ) : (
-            <div
-              className="result-grid"
-              style={{ marginTop: "20px" }}
-            >
-              {savedScenarios.map((scenario) => (
+              {scenariosLoading ? (
+                <p style={{ marginTop: "12px" }}>
+                  Loading saved scenarios...
+                </p>
+              ) : savedScenarios.length === 0 ? (
                 <div
-                  className="result-card"
-                  key={scenario._id}
+                  className="empty-state"
+                  style={{ marginTop: "14px", padding: "24px" }}
                 >
-                  <h3>{scenario.scenarioName}</h3>
-
                   <p>
-                    Saved On:{" "}
-                    {scenario.createdAt
-                      ? new Date(
-                          scenario.createdAt
-                        ).toLocaleString()
-                      : "Date unavailable"}
+                    No saved scenarios found. Calculate a cloud
+                    estimate and save a scenario first.
                   </p>
-
-                  <p>
-                    Users:{" "}
-                    {scenario.workload?.users ?? "N/A"}
-                  </p>
-
-                  <p>
-                    Peak Requests/sec:{" "}
-                    {scenario.workload?.peakReqPerSec ?? "N/A"}
-                  </p>
-
-                  <p>
-                    Storage:{" "}
-                    {scenario.workload?.storageGB ?? "N/A"} GB
-                  </p>
-
-                  <p>
-                    Data Transfer Out:{" "}
-                    {scenario.workload?.dataOutGB ?? "N/A"} GB
-                  </p>
-
-                  {scenario.recommendation && (
-                    <>
-                      <h4>
-                        Recommended Model:{" "}
-                        {scenario.recommendation.serviceModel ||
-                          "N/A"}
-                      </h4>
-
-                      <p>
-                        Estimated Monthly Cost: ₹
-                        {formatCurrency(
-                          scenario.recommendation
-                            .estimatedMonthlyCost
-                        )}
-                      </p>
-
-                      <p>
-                        Deployment Model:{" "}
-                        {scenario.recommendation
-                          .deploymentModel || "N/A"}
-                      </p>
-                    </>
-                  )}
-
-                  <button
-                    onClick={() =>
-                      deleteScenario(scenario._id)
-                    }
-                    className="delete-scenario-button"
-                  >
-                    Delete Scenario
-                  </button>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
+              ) : (
+                <div
+                  className="result-grid"
+                  style={{ marginTop: "16px" }}
+                >
+                  {savedScenarios.map((scenario) => (
+                    <div
+                      className="result-card"
+                      key={scenario._id}
+                    >
+                      <h3>{scenario.scenarioName}</h3>
+
+                      <p>
+                        Saved On:{" "}
+                        {scenario.createdAt
+                          ? new Date(
+                              scenario.createdAt
+                            ).toLocaleString()
+                          : "Date unavailable"}
+                      </p>
+
+                      <p>
+                        Users:{" "}
+                        {scenario.workload?.users ?? "N/A"}
+                      </p>
+
+                      <p>
+                        Peak Requests/sec:{" "}
+                        {scenario.workload?.peakReqPerSec ?? "N/A"}
+                      </p>
+
+                      <p>
+                        Storage:{" "}
+                        {scenario.workload?.storageGB ?? "N/A"} GB
+                      </p>
+
+                      <p>
+                        Data Transfer Out:{" "}
+                        {scenario.workload?.dataOutGB ?? "N/A"} GB
+                      </p>
+
+                      {scenario.recommendation && (
+                        <>
+                          <h4>
+                            Recommended Model:{" "}
+                            {scenario.recommendation.serviceModel ||
+                              "N/A"}
+                          </h4>
+
+                          <p>
+                            Estimated Monthly Cost: ₹
+                            {formatCurrency(
+                              scenario.recommendation
+                                .estimatedMonthlyCost
+                            )}
+                          </p>
+
+                          <p>
+                            Deployment Model:{" "}
+                            {scenario.recommendation
+                              .deploymentModel || "N/A"}
+                          </p>
+                        </>
+                      )}
+
+                      <button
+                        onClick={() =>
+                          deleteScenario(scenario._id)
+                        }
+                        className="delete-scenario-button"
+                      >
+                        Delete Scenario
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </main>
+        </div>
       </div>
     </div>
   );
