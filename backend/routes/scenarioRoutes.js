@@ -1,8 +1,21 @@
 
 import express from "express";
+import mongoose from "mongoose";
 import Scenario from "../models/Scenario.js";
 
 const router = express.Router();
+
+// Fail fast with a clear error when MongoDB is not connected yet.
+router.use((req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message:
+        "Database is not connected. Set MONGO_URI in backend environment variables to save or load scenarios.",
+    });
+  }
+  next();
+});
 
 // SAVE NEW SCENARIO
 router.post("/", async (req, res) => {
