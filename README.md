@@ -6,6 +6,13 @@ CloudWise is a smart cloud cost estimation and service model advisor designed to
 
 The application provides a dashboard for cost estimation, scenario management, and cost visualization.
 
+## 🌐 Live Demo
+
+- **Frontend (Live App):** https://cloudwise-frontend-cuv0.onrender.com
+- **Backend (API):** https://cloudwise-backend-137o.onrender.com
+
+> Note: Hosted on Render's free tier, so the first backend request after inactivity may take ~50 seconds to wake up.
+
 ## 🎯 Objectives
 
 - Estimate cloud infrastructure costs.
@@ -64,7 +71,7 @@ CloudWise/
 ### Step 1: Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/Ankit65-cyber/cloud-computing-project.git
 ```
 
 ### Step 2: Start the Backend
@@ -101,7 +108,7 @@ http://localhost:5173
 
 CloudWise uses MongoDB Atlas for storing saved scenarios and application data.
 
-Configure the MongoDB connection string in the backend `.env` file.
+Configure the `MONGO_URI` connection string in the backend `.env` file (or in Render Environment Variables for deployment).
 
 ## 🔮 Future Scope
 
