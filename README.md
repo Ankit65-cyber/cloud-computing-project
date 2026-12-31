@@ -47,10 +47,17 @@ The application provides a dashboard for cost estimation, scenario management, a
 - Express.js
 - MongoDB Atlas
 
+## 🏗️ System Architecture
+
+![CloudWise System Architecture](docs/architecture.png)
+
 ## 📂 Project Structure
 
 ```text
 CloudWise/
+│
+├── docs/
+│   └── architecture.png
 │
 ├── frontend/
 │   ├── src/
